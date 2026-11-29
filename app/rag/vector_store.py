@@ -155,8 +155,33 @@ def get_vector_store():
         )
     return _vector_store
 
-def get_retriever():
-    return get_vector_store().as_retriever(search_kwargs={"k": settings.top_k})
+
+def get_retriever(search_type: str = "mmr"):
+    vector_store = get_vector_store()
+    top_k = max(1, settings.top_k)
+
+    if search_type == "similarity":
+        return vector_store.as_retriever(
+            search_type="similarity",
+            search_kwargs={
+                "k": top_k,
+            },
+        )
+
+    if search_type == "mmr":
+        return vector_store.as_retriever(
+            search_type="mmr",
+            search_kwargs={
+                "k": top_k,
+                "fetch_k": max(top_k * 4, 20),
+                "lambda_mult": 0.7,
+            },
+        )
+
+    raise ValueError(
+        f"Unsupported search type: {search_type}"
+    )
+
 
 def add_documents_to_vector_store(documents):
     vector_store = get_vector_store()

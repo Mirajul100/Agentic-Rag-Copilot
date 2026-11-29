@@ -25,7 +25,11 @@
   <link rel="stylesheet" href="/static/style.css">
   <script>
     window.MathJax = {
-      tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+      tex: {
+        inlineMath: [["$", "$"], ["\\(", "\\)"]],
+        displayMath: [["$$", "$$"], ["\\[", "\\]"]],
+        processEscapes: true,
+      },
       startup: { typeset: false },
     };
   </script>
@@ -115,9 +119,8 @@
           <h1>Answers grounded<br>in your university</h1>
           <p class="welcome-copy">Ask about policies, projects, payments, or university systems. The copilot checks internal sources first and shows where each answer came from.</p>
           <div class="welcome-stamp" aria-hidden="true">
-            <div class="stamp-core"><span class="stamp-path"><i></i><i></i><i></i></span><span class="stamp-caption">Evidence<br>before answer</span></div>
-            <span class="stamp-orbit orbit-one"></span><span class="stamp-orbit orbit-two"></span>
-            <span class="stamp-label stamp-private">Private knowledge</span><span class="stamp-label stamp-web">Web fallback</span>
+            <div class="stamp-core"><span class="stamp-path"><i></i><i></i><i></i></span><span class="stamp-caption">Private<br>then web</span></div>
+            <span class="stamp-orbit orbit-one"></span>
           </div>
           <div class="suggestions" aria-label="Suggested questions">
             <button type="button" class="suggestion" data-prompt="What is the process for paying tuition fees?"><span class="suggestion-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M3 8h14M6 12h3"/></svg></span><span><strong>Tuition and payments</strong><small>Find payment steps and guidance</small></span><svg class="suggestion-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9m-4-4 4 4-4 4"/></svg></button>

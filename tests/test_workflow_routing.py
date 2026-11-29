@@ -8,6 +8,7 @@ from app.rag.work_flow import (
     direct_answer,
     generate_from_both,
     route_after_supervisor,
+    stream_answer,
     supervisor,
 )
 
@@ -50,20 +51,44 @@ class SupervisorRoutingTests(unittest.TestCase):
             "insufficient",
         )
 
-    def test_direct_answer_uses_supervisor_reply_without_second_llm_call(self):
-        state = {"answer": "Hello!", "trace": []}
-        with patch("app.rag.work_flow.llm", side_effect=AssertionError("unexpected LLM call")), patch(
+    def test_direct_answer_uses_code_formatting_prompt(self):
+        code = "```python\nprint('Hello')\n```"
+        with patch("app.rag.work_flow.stream_answer", return_value=code) as stream, patch(
             "app.rag.work_flow.report_tool_progress"
         ):
+            state = {
+                "question": "Write Python code that prints Hello",
+                "history": [],
+                "trace": [],
+            }
             result = direct_answer(state)
 
-        self.assertEqual(result["answer"], "Hello!")
+        self.assertEqual(result["answer"], code)
+        self.assertIn("fenced Markdown", stream.call_args.args[0])
 
-    def test_supervisor_returns_direct_reply_in_its_route_result(self):
+    def test_stream_answer_emits_each_model_chunk(self):
+        chunks = [SimpleNamespace(content="first "), SimpleNamespace(content="second")]
+        model = SimpleNamespace(stream=lambda prompt: iter(chunks))
+        events = []
+        with patch("app.rag.work_flow.llm", return_value=model) as get_llm, patch(
+            "app.rag.work_flow.get_stream_writer", return_value=events.append
+        ):
+            answer = stream_answer("prompt")
+
+        self.assertEqual(answer, "first second")
+        self.assertEqual(
+            events,
+            [
+                {"type": "token", "content": "first "},
+                {"type": "token", "content": "second"},
+            ],
+        )
+        get_llm.assert_called_once_with(streaming=True)
+
+    def test_supervisor_classifies_direct_request_without_generating_answer(self):
         response = SimpleNamespace(
             route="direct",
             standalone_question="Hello",
-            direct_response="Hello there!",
         )
         router = SimpleNamespace(invoke=lambda prompt: response)
         model = SimpleNamespace(with_structured_output=lambda *args, **kwargs: router)
@@ -75,14 +100,18 @@ class SupervisorRoutingTests(unittest.TestCase):
             result = supervisor(state)
 
         self.assertEqual(result["route"], "direct")
-        self.assertEqual(result["answer"], "Hello there!")
+        self.assertNotIn("answer", result)
 
     def test_combined_answer_uses_and_cites_both_sources(self):
         model = SimpleNamespace(
-            invoke=lambda prompt: SimpleNamespace(
-                content="Combined answer"
-                if "Private answer evidence" in prompt and "Web answer evidence" in prompt
-                else ""
+            stream=lambda prompt: iter(
+                [
+                    SimpleNamespace(
+                        content="Combined answer"
+                        if "Private answer evidence" in prompt and "Web answer evidence" in prompt
+                        else ""
+                    )
+                ]
             )
         )
         state = {
@@ -101,8 +130,8 @@ class SupervisorRoutingTests(unittest.TestCase):
         }
 
         with patch("app.rag.work_flow.llm", return_value=model), patch(
-            "app.rag.work_flow.report_tool_progress"
-        ):
+            "app.rag.work_flow.get_stream_writer", return_value=lambda event: None
+        ), patch("app.rag.work_flow.report_tool_progress"):
             result = generate_from_both(state)
 
         self.assertEqual(result["answer"], "Combined answer")

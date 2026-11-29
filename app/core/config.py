@@ -11,11 +11,11 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     tavily_api_key: str = ""
     pinecone_api_key: str = ""
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.1-flash-lite"
     gemini_embedding_model: str = "gemini-embedding-2"
     # Keep below the project's active Gemini embedding RPM quota.
     gemini_embedding_requests_per_minute: int = 80
-    gemini_temperature: float = 0
+    gemini_temperature: float = 0.4
     pinecone_index_name: str = "document-support-rag"
     pinecone_namespace: str = "document-support-kb"
     top_k: int = 5

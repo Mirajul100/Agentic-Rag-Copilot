@@ -152,7 +152,7 @@ function createAssistantMessage() {
 }
 
 function appendInlineMarkdown(container, text) {
-  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\n]+\*|_[^_\n]+_)/g;
+  const pattern = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\$[^$\n]+\$|\\\([^\n]+?\\\)|\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\n]+\*|_[^_\n]+_)/g;
   let lastIndex = 0;
 
   for (const match of text.matchAll(pattern)) {
@@ -162,6 +162,16 @@ function appendInlineMarkdown(container, text) {
     }
 
     const token = match[0];
+    if (
+      token.startsWith("$") ||
+      token.startsWith("\\(") ||
+      token.startsWith("\\[")
+    ) {
+      container.append(document.createTextNode(token));
+      lastIndex = index + token.length;
+      continue;
+    }
+
     let element;
     let content;
     if (token.startsWith("**") || token.startsWith("__")) {
@@ -211,7 +221,29 @@ function renderAnswer(container, value) {
     list.append(item);
   };
 
-  for (const line of lines) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const fence = line.match(/^\s*```([^\s`]*)\s*$/);
+    if (fence) {
+      flushParagraph();
+      list = null;
+      listType = "";
+      const codeLines = [];
+      for (index += 1; index < lines.length && !/^\s*```\s*$/.test(lines[index]); index += 1) {
+        codeLines.push(lines[index]);
+      }
+
+      const pre = document.createElement("pre");
+      pre.className = "code-block";
+      const language = fence[1].replace(/[^a-zA-Z0-9_+#.-]/g, "");
+      if (language) pre.dataset.language = language;
+      const code = document.createElement("code");
+      code.textContent = codeLines.join("\n");
+      pre.append(code);
+      container.append(pre);
+      continue;
+    }
+
     const ordered = line.match(/^\s*(\d+)[.)]\s+(.+)/);
     const bullet = line.match(/^\s*(?:[-*+]\s+|•\s+)(.+)/);
     if (!line.trim()) {

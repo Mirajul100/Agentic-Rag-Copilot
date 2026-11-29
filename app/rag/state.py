@@ -9,10 +9,6 @@ class RouteDecision(BaseModel):
         description="Use kb for private knowledge, web for public facts, direct for casual chat, or both when both sources are required.",
     )
     standalone_question: str = Field(..., description="Standalone version of the latest user message, using history only to resolve references.")
-    direct_response: str = Field(
-        default="",
-        description="A brief reply only when route is direct; otherwise an empty string.",
-    )
     
 # The state of the agent
 class AgentState(TypedDict):
