@@ -1,16 +1,10 @@
 # Agentic RAG Copilot
 
-A FastAPI chat application for answering questions using uploaded university documents, with optional public web search when internal evidence is insufficient. Answers include source labels and evidence excerpts. The browser interface supports streamed responses, follow-up questions, conversation memory, and mathematical notation.
+A FastAPI chat application that routes questions to uploaded university documents, public web search, both sources, or direct conversation. Answers include source labels and evidence excerpts. The browser interface supports streamed responses, follow-up questions, conversation memory, and mathematical notation.
 
 ## How it works
 
-For each chat message, the LangGraph workflow:
-
-1. Routes the message and resolves follow-up references using recent conversation history.
-2. Searches the private Pinecone knowledge base and grades the retrieved evidence.
-3. Answers from the knowledge base when the evidence is sufficient.
-4. If evidence is weak, decides whether public web search could help. Tavily is called only when it is useful for public or current information. Private DIU policy and account-specific questions do not go to web search.
-5. Grades any web evidence before using it to answer.
+For each chat message, one supervisor call selects direct chat, private KB, web search, or both sources. Retrieval is followed by one answer call that must use only retrieved evidence and say when it is insufficient. Casual replies are returned by the supervisor itself. This avoids separate grading, web-decision, and query-rewrite model calls.
 
 The browser sends a persistent conversation ID so follow-up messages can refer to recent turns. The last 10 turns are loaded from SQLite and included as context. Start a fresh conversation with **New question**.
 
@@ -84,7 +78,6 @@ All settings can be provided as environment variables. Defaults are read from `a
 | `PINECONE_INDEX_NAME` | `document-support-rag` | Pinecone index |
 | `PINECONE_NAMESPACE` | `document-support-kb` | Namespace used for document chunks |
 | `TOP_K` | `5` | Number of retrieved chunks |
-| `MAX_RETRIES` | `3` | Maximum weak-evidence search retries |
 | `TAVILY_API_KEY` | Empty | Tavily web search credentials |
 | `ADMIN_PASSWORD` | Empty | Password required for document uploads |
 | `AUDIT_DB_PATH` | `data/audit.db` | SQLite database for audit records and conversation memory |
@@ -139,7 +132,7 @@ The database stores the user's question and the assistant's answer. Treat the da
 
 ## Latency information
 
-Each LangGraph node logs its duration at INFO level. The streamed UI shows the total workflow node time in the answer process summary; hover over the summary to inspect per-node timings. The total is the sum of workflow node durations and does not include all browser rendering or network time.
+Gemini requests use a 30-second timeout and one retry. Each LangGraph node logs its duration at INFO level. The streamed UI shows total node time in the answer process summary; hover to inspect individual timings. The total does not include all browser rendering or network time.
 
 ## Project structure
 

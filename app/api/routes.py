@@ -81,7 +81,11 @@ async def chat_stream(payload: ChatRequest):
             error_event = {"type": "error", "detail": str(e)}
             yield f"data: {json.dumps(error_event)}\n\n"
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 @router.post("/ingest")
 async def upload_document(file: UploadFile = File(...)

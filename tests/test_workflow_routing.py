@@ -2,7 +2,14 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.rag.work_flow import after_kb, after_web, generate_from_both, route_after_supervisor
+from app.rag.work_flow import (
+    after_retrieve_kb,
+    after_search_web,
+    direct_answer,
+    generate_from_both,
+    route_after_supervisor,
+    supervisor,
+)
 
 
 class SupervisorRoutingTests(unittest.TestCase):
@@ -17,19 +24,58 @@ class SupervisorRoutingTests(unittest.TestCase):
             with self.subTest(route=route):
                 self.assertEqual(route_after_supervisor({"route": route}), expected)
 
-    def test_combined_route_uses_both_only_when_both_sources_are_reliable(self):
+    def test_each_source_path_falls_back_without_extra_grader_calls(self):
         self.assertEqual(
-            after_kb({"route": "both", "kb_grade": "weak"}),
+            after_retrieve_kb({"route": "both", "kb_docs": []}),
             "search_web",
         )
         self.assertEqual(
-            after_web({"route": "both", "kb_grade": "good", "web_grade": "good", "retry_count": 0}),
+            after_retrieve_kb({"route": "kb", "kb_docs": []}),
+            "insufficient",
+        )
+        self.assertEqual(
+            after_search_web({"route": "both", "kb_docs": [object()], "web_results": "web evidence"}),
             "generate_from_both",
         )
         self.assertEqual(
-            after_web({"route": "both", "kb_grade": "weak", "web_grade": "good", "retry_count": 0}),
+            after_search_web({"route": "both", "kb_docs": [], "web_results": "web evidence"}),
             "generate_from_web",
         )
+        self.assertEqual(
+            after_search_web({"route": "both", "kb_docs": [object()], "web_results": ""}),
+            "generate_from_kb",
+        )
+        self.assertEqual(
+            after_search_web({"route": "web", "kb_docs": [], "web_results": ""}),
+            "insufficient",
+        )
+
+    def test_direct_answer_uses_supervisor_reply_without_second_llm_call(self):
+        state = {"answer": "Hello!", "trace": []}
+        with patch("app.rag.work_flow.llm", side_effect=AssertionError("unexpected LLM call")), patch(
+            "app.rag.work_flow.report_tool_progress"
+        ):
+            result = direct_answer(state)
+
+        self.assertEqual(result["answer"], "Hello!")
+
+    def test_supervisor_returns_direct_reply_in_its_route_result(self):
+        response = SimpleNamespace(
+            route="direct",
+            standalone_question="Hello",
+            direct_response="Hello there!",
+        )
+        router = SimpleNamespace(invoke=lambda prompt: response)
+        model = SimpleNamespace(with_structured_output=lambda *args, **kwargs: router)
+        state = {"question": "Hello", "history": [], "trace": []}
+
+        with patch("app.rag.work_flow.llm", return_value=model), patch(
+            "app.rag.work_flow.report_tool_progress"
+        ):
+            result = supervisor(state)
+
+        self.assertEqual(result["route"], "direct")
+        self.assertEqual(result["answer"], "Hello there!")
 
     def test_combined_answer_uses_and_cites_both_sources(self):
         model = SimpleNamespace(
