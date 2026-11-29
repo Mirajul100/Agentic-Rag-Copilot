@@ -7,6 +7,7 @@
   <meta name="description" content="Ask questions about Daffodil University and get answers grounded in university knowledge.">
   <title>University support · Daffodil</title>
   <script>
+    document.documentElement.classList.add("app-loading");
     try {
       const mode = localStorage.getItem("daffodil-theme");
       const selected = ["system", "light", "dark"].includes(mode) ? mode : "system";
@@ -35,6 +36,15 @@
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Workspace">
+      <div class="app-skeleton sidebar-skeleton" aria-hidden="true">
+        <div class="skeleton-brand"><i class="skeleton-shape"></i><span><i class="skeleton-shape"></i><i class="skeleton-shape"></i></span></div>
+        <i class="skeleton-shape skeleton-button"></i>
+        <i class="skeleton-shape skeleton-label"></i>
+        <i class="skeleton-shape skeleton-row"></i>
+        <i class="skeleton-shape skeleton-row"></i>
+        <i class="skeleton-shape skeleton-row"></i>
+        <div class="skeleton-sidebar-foot"><i class="skeleton-shape"></i><i class="skeleton-shape skeleton-button"></i></div>
+      </div>
       <a class="brand" href="/" aria-label="Daffodil support home">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
         <span><strong>Daffodil</strong><small>University support</small></span>
@@ -70,7 +80,22 @@
     </aside>
 
     <main class="main-panel" id="main-content" tabindex="-1">
+      <div class="app-skeleton main-skeleton" aria-hidden="true">
+        <div class="skeleton-main-copy">
+          <i class="skeleton-shape skeleton-kicker"></i>
+          <i class="skeleton-shape skeleton-title"></i>
+          <i class="skeleton-shape skeleton-title skeleton-title-short"></i>
+          <i class="skeleton-shape skeleton-paragraph"></i>
+          <i class="skeleton-shape skeleton-paragraph skeleton-paragraph-short"></i>
+          <i class="skeleton-shape skeleton-suggestion"></i>
+        </div>
+        <i class="skeleton-shape skeleton-composer"></i>
+      </div>
       <header class="topbar">
+        <div class="app-skeleton topbar-skeleton" aria-hidden="true">
+          <i class="skeleton-shape skeleton-crumb"></i>
+          <i class="skeleton-shape skeleton-status"></i>
+        </div>
         <div class="breadcrumb"><span>Support desk</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg><strong>Ask a question</strong></div>
         <div class="topbar-actions">
           <label class="theme-control" for="theme-select">Theme

@@ -660,4 +660,16 @@ uploadDialog.addEventListener("click", (event) => {
   if (event.target === uploadDialog) uploadDialog.close();
 });
 
-checkService();
+let appRevealed = false;
+const revealApp = () => {
+  if (appRevealed) return;
+  appRevealed = true;
+  const root = document.documentElement;
+  root.classList.add("app-ready");
+  window.setTimeout(() => root.classList.remove("app-loading"), 200);
+};
+const appLoadingFallback = window.setTimeout(revealApp, 1800);
+checkService().finally(() => {
+  window.clearTimeout(appLoadingFallback);
+  revealApp();
+});
