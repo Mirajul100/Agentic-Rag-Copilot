@@ -11,6 +11,7 @@ from app.rag.vector_store import add_documents_to_vector_store, EmbeddingQuotaEr
 from app.rag.work_flow import ask_stream, ask
 from app.services.ingestion import load_file, split_documents, SUPPORTED_FILE_TYPES
 from app.services.audit import write_audit
+from app.rag.memory import get_recent_history, save_turn
 
 router = APIRouter(prefix="/api")
 settings = get_settings()
@@ -19,6 +20,7 @@ MAX_UPLOAD_SIZE = 25 * 1024 * 1024
 
 class ChatRequest(BaseModel):
     question: str = Field(..., description="The question to ask the RAG system.", min_length=2, max_length=3000)
+    session_id: uuid.UUID = Field(default_factory=uuid.uuid4, description="Conversation identifier used for short-term chat memory.")
 
 @router.get("/health")
 def health_check():
@@ -27,7 +29,9 @@ def health_check():
 @router.post("/chat")
 def chat(payload: ChatRequest):
     try:
-        response = ask(payload.question)
+        session_id = str(payload.session_id)
+        response = ask(payload.question, get_recent_history(session_id))
+        save_turn(session_id, payload.question, response["answer"])
         try:
             write_audit(payload.question, response['source_used'], response.get('trace', []))
         except Exception:
@@ -47,9 +51,13 @@ async def chat_stream(payload: ChatRequest):
     async def event_generator():
         source_used = ""
         trace_list = []
+        answer_parts = []
+        session_id = str(payload.session_id)
         
         try:
-            for event in ask_stream(payload.question):
+            for event in ask_stream(payload.question, get_recent_history(session_id)):
+                if event["type"] == "token":
+                    answer_parts.append(event.get("content", ""))
                 if event["type"] == "trace":
                     trace_list.append(event["step"])
                 elif event["type"] == "metadata":
@@ -59,6 +67,8 @@ async def chat_stream(payload: ChatRequest):
                 yield f"data: {json.dumps(event)}\n\n"
             
             # Write audit log after stream finishes successfully
+            if answer_parts:
+                save_turn(session_id, payload.question, "".join(answer_parts))
             try:
                 write_audit(payload.question, source_used or "unknown", trace_list)
             except Exception:

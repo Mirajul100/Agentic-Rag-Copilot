@@ -14,6 +14,25 @@ const fileInput = document.querySelector("#document-file");
 const uploadResult = document.querySelector("#upload-result");
 const toast = document.querySelector("#toast");
 const systemColorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+const conversationStorageKey = "daffodil-conversation-id";
+
+function createConversationId() {
+  const id = crypto.randomUUID();
+  try {
+    localStorage.setItem(conversationStorageKey, id);
+  } catch {
+    // Keep the new conversation usable for this page when storage is unavailable.
+  }
+  return id;
+}
+
+let conversationId = (() => {
+  try {
+    return localStorage.getItem(conversationStorageKey) || createConversationId();
+  } catch {
+    return crypto.randomUUID();
+  }
+})();
 
 function applyTheme(mode, save = false) {
   document.documentElement.dataset.themeMode = mode;
@@ -264,6 +283,7 @@ function addSource(body, source) {
     private_kb: "Private university knowledge",
     web_search: "External web search",
     web: "External web search",
+    combined: "Combined private + web sources",
     direct: "Direct response",
     insufficient_evidence: "Evidence not sufficient",
   };
@@ -296,7 +316,16 @@ function addCitations(body, citations) {
     const text = document.createElement("span");
     text.textContent = title.split(/[\\/]/).pop();
     link.append(text);
-    group.append(link);
+    const item = document.createElement("div");
+    item.className = "citation-item";
+    item.append(link);
+    if (citation.excerpt) {
+      const excerpt = document.createElement("p");
+      excerpt.className = "citation-excerpt";
+      excerpt.textContent = citation.excerpt;
+      item.append(excerpt);
+    }
+    group.append(item);
   });
   body.append(group);
 }
@@ -339,6 +368,8 @@ function handleEvent(event, state, assistant) {
   } else if (event.type === "metadata") {
     state.source = event.source_used || state.source;
     state.citations = event.citations || state.citations;
+  } else if (event.type === "timing") {
+    state.timings.push(event);
   } else if (event.type === "error") {
     state.error =
       event.detail || "The assistant could not complete this request";
@@ -414,6 +445,7 @@ async function askQuestion(question) {
     source: "",
     citations: [],
     trace: [],
+    timings: [],
     error: "",
     toolSteps: new Map(),
     pendingText: "",
@@ -431,7 +463,7 @@ async function askQuestion(question) {
         "Content-Type": "application/json",
         Accept: "text/event-stream",
       },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, session_id: conversationId }),
     });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
@@ -443,11 +475,21 @@ async function askQuestion(question) {
     if (!state.answer)
       throw new Error("No answer was returned. Please try again.");
     renderAnswer(assistant.copy, state.answer);
+    if (window.MathJax?.typesetPromise) {
+      await window.MathJax.typesetPromise([assistant.copy]);
+    }
     assistant.copy.classList.remove("is-streaming");
     addSource(assistant.body, state.source);
     addCitations(assistant.body, state.citations);
     assistant.executionSummary.textContent =
       `Answer process · ${state.toolSteps.size} ${state.toolSteps.size === 1 ? "step" : "steps"}`;
+    if (state.timings.length) {
+      const totalSeconds = state.timings.reduce((sum, item) => sum + item.duration_ms, 0) / 1000;
+      assistant.executionSummary.textContent += ` · ${totalSeconds.toFixed(1)}s`;
+      assistant.executionSummary.title = state.timings
+        .map((item) => `${item.node.replaceAll("_", " ")}: ${item.duration_ms} ms`)
+        .join("\n");
+    }
     chatStatus.textContent = "Answer ready. The latest response is in the conversation.";
     if (state.source === "insufficient_evidence")
       showToast("The available sources did not support a confident answer");
@@ -504,6 +546,7 @@ document.querySelectorAll("[data-prompt]").forEach((button) => {
 });
 
 document.querySelector("#new-question").addEventListener("click", () => {
+  conversationId = createConversationId();
   messages.replaceChildren();
   welcome.hidden = false;
   questionInput.value = "";

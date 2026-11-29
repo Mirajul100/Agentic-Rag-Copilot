@@ -280,12 +280,16 @@ kbd {
   flex-direction: column;
 }
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   height: 57px;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 36px;
+  background: var(--paper);
   border-bottom: 1px solid rgba(56, 55, 46, 0.09);
 }
 .topbar-actions {
@@ -781,11 +785,11 @@ kbd {
   line-height: 14px;
 }
 .citations {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  gap: 7px;
   margin-top: 12px;
 }
+.citation-item { min-width: 0; }
 .citation {
   display: inline-flex;
   align-items: center;
@@ -812,6 +816,13 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.citation-excerpt {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .typing {
   display: flex;
