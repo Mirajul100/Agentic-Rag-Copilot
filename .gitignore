@@ -30,5 +30,3 @@ Thumbs.db
 .coverage
 htmlcov/
 
-# Image
-diagram.png
