@@ -159,3 +159,7 @@ data/information_kb/    Default folder for sample knowledge documents
 - Pinecone for vector search
 - Tavily for optional public web search
 - SQLite for audit records and conversation memory
+
+## Project archetecture
+
+![alt text](diagram.png)
